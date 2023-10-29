@@ -1,0 +1,1580 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>cpm: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/Krawabbel/go-8080/cpm/cpm.go (90.5%)</option>
+				
+				<option value="file1">github.com/Krawabbel/go-8080/cpm/cpm_bus.go (100.0%)</option>
+				
+				<option value="file2">github.com/Krawabbel/go-8080/cpm/cpm_util.go (90.5%)</option>
+				
+				<option value="file3">github.com/Krawabbel/go-8080/intel8080/i8080.go (44.2%)</option>
+				
+				<option value="file4">github.com/Krawabbel/go-8080/intel8080/i8080_debug.go (37.5%)</option>
+				
+				<option value="file5">github.com/Krawabbel/go-8080/intel8080/i8080_util.go (100.0%)</option>
+				
+				<option value="file6">github.com/Krawabbel/go-8080/intel8080/instr.go (94.9%)</option>
+				
+				<option value="file7">github.com/Krawabbel/go-8080/intel8080/instr_util.go (100.0%)</option>
+				
+				<option value="file8">github.com/Krawabbel/go-8080/intel8080/util.go (64.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package cpm
+
+import (
+        "fmt"
+        "time"
+
+        "github.com/Krawabbel/go-8080/intel8080"
+)
+
+const WARM_BOOT_MSG = "RE-ENTRY TO CP/M WARM BOOT"
+
+func Run(path string) error <span class="cov8" title="1">{
+
+        prog, err := intel8080.Load(path)
+        if err != nil </span><span class="cov8" title="1">{
+                return err
+        }</span>
+
+        <span class="cov8" title="1">orig := word(0x100)
+
+        memory := make([]byte, 0x10000)
+        memory[0x0005] = 0xC9
+        copy(memory[orig:], prog)
+
+        bus := Bus(memory)
+
+        i8080 := intel8080.NewIntel8080(&amp;bus, orig)
+
+        tStart := time.Now()
+        for steps := 0; true; steps++ </span><span class="cov8" title="1">{
+
+                i8080.Step()
+
+                if err := call_bdos(i8080); err != nil </span><span class="cov8" title="1">{
+                        switch err.Error() </span>{
+                        case WARM_BOOT_MSG:<span class="cov8" title="1">
+                                duration := time.Since(tStart)
+                                fmt.Printf("\nduration: %v\n", duration)
+                                fmt.Printf("CPU clock: %v cycles\n", i8080.Clock())
+                                fmt.Print(i8080.DebugSpeed(duration))
+                                return nil</span>
+                        default:<span class="cov0" title="0">
+                                return err</span>
+                        }
+                }
+        }
+        <span class="cov0" title="0">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package cpm
+
+type Bus []byte
+
+func (bus *Bus) Write(addr word, val byte) <span class="cov8" title="1">{
+        (*bus)[addr] = val
+}</span>
+
+func (mem Bus) Read(addr word) byte <span class="cov8" title="1">{
+        return mem[addr]
+}</span>
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">package cpm
+
+import (
+        "fmt"
+
+        "github.com/Krawabbel/go-8080/intel8080"
+)
+
+type word = uint16
+
+func call_bdos(i8080 *intel8080.Intel8080) error <span class="cov8" title="1">{
+
+        pc, _ := i8080.Register16(intel8080.REG_PC)
+        switch pc </span>{
+        case 0x0005:<span class="cov8" title="1">
+                return write(i8080)</span>
+        case 0x0000:<span class="cov8" title="1">
+                return fmt.Errorf(WARM_BOOT_MSG)</span>
+        default:<span class="cov8" title="1">
+                if pc &lt; 0x100 </span><span class="cov0" title="0">{
+                        return fmt.Errorf("unexpected BDOS access at address 0x%04X", pc)
+                }</span>
+        }
+        <span class="cov8" title="1">return nil</span>
+}
+
+func write(i8080 *intel8080.Intel8080) error <span class="cov8" title="1">{
+        reg_c, _ := i8080.Register8(intel8080.REG_C)
+        switch reg_c </span>{
+        case 0x09:<span class="cov8" title="1">
+                output := ""
+                do_continue := true
+                addr, _ := i8080.Register16(intel8080.REG_DE)
+                for ; do_continue; addr++ </span><span class="cov8" title="1">{
+                        if c := i8080.ReadBus(addr); c != '$' </span><span class="cov8" title="1">{
+                                output += string(c)
+                        }</span> else<span class="cov8" title="1"> {
+                                do_continue = false
+                        }</span>
+                }
+                <span class="cov8" title="1">fmt.Print(output)</span>
+
+        case 0x02, 0x05:<span class="cov8" title="1">
+                reg_e, _ := i8080.Register8(intel8080.REG_E)
+                fmt.Print(string(rune(reg_e)))</span>
+        default:<span class="cov0" title="0">
+                return fmt.Errorf("unexpected BDOS function %v called", reg_c)</span>
+        }
+
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package intel8080
+
+import (
+        "fmt"
+        "log"
+)
+
+const (
+        FLAG_CARRY = iota
+        set_1
+        FLAG_PARITY
+        unset_2
+        FLAG_HALF_CARRY
+        unset_3
+        FLAG_ZERO
+        FLAG_SIGN
+)
+
+const (
+        REG_A = iota
+        REG_B
+        REG_C
+        REG_D
+        REG_E
+        REG_F
+        REG_H
+        REG_L
+        REG_BC
+        REG_DE
+        REG_AF
+        REG_HL
+        REG_PC
+        REG_SP
+)
+
+type word = uint16
+
+type Intel8080 struct {
+        sp, pc              word    // stack pointer, program counter
+        a, b, c, d, e, h, l byte    // registers
+        f                   [8]bool // zero/parity/sign/carry/half-carry flags
+        iff                 bool    // interrupt flip-flop
+
+        clock uint64 // cpu clock (in cycles)
+
+        halted bool // has program been halted?
+
+        interrupt_pending bool // is an interrupt pending?
+        interrupt_vector  byte // command to be executed after interrupt
+        interrupt_delay   byte // interrupts are only serviced 1 instruction after calling "DI"
+
+        bus Bus // ROM, RAM, VRAM, etc.
+
+        InputDevice  [0x100]func() byte // input ports
+        OutputDevice [0x100]func(byte)  // output ports
+
+}
+
+func NewIntel8080(bus Bus, pc word) *Intel8080 <span class="cov8" title="1">{
+        i8080 := new(Intel8080)
+        for i := 0; i &lt;= 0xFF; i++ </span><span class="cov8" title="1">{
+                port := byte(i)
+                i8080.OutputDevice[port] = func(b byte) </span><span class="cov0" title="0">{
+                        log.Fatalf("unexpected data sent to port %v of output device: %v\n", hex(port), hex(b))
+                }</span>
+                <span class="cov8" title="1">i8080.InputDevice[port] = func() byte </span><span class="cov0" title="0">{
+                        log.Fatalf("unexpected input requested on port %v of input device\n", hex(port))
+                        return 0
+                }</span>
+        }
+        <span class="cov8" title="1">i8080.bus = bus
+        i8080.pc = pc
+
+        return i8080</span>
+}
+
+func (i8080 *Intel8080) Step() <span class="cov8" title="1">{
+        if i8080.interrupt_pending &amp;&amp; i8080.iff &amp;&amp; i8080.interrupt_delay == 0 </span><span class="cov0" title="0">{
+                i8080.interrupt_pending = false
+                i8080.iff = false
+                i8080.halted = false
+                i8080.clock += execute(i8080, i8080.interrupt_vector)
+        }</span> else<span class="cov8" title="1"> if !i8080.halted </span><span class="cov8" title="1">{
+                i8080.clock += execute(i8080, i8080.nextByte())
+        }</span>
+}
+
+func (i8080 *Intel8080) Interrupt(code byte) <span class="cov0" title="0">{
+        i8080.interrupt_pending = true
+        i8080.interrupt_vector = code
+}</span>
+
+func (i8080 Intel8080) Clock() uint64 <span class="cov8" title="1">{
+        return i8080.clock
+}</span>
+
+func (i8080 Intel8080) ReadBus(addr word) byte <span class="cov8" title="1">{
+        return i8080.bus.Read(addr)
+}</span>
+
+func (i8080 Intel8080) Register8(reg int) (byte, error) <span class="cov8" title="1">{
+        switch reg </span>{
+        case REG_A:<span class="cov0" title="0">
+                return i8080.a, nil</span>
+        case REG_B:<span class="cov0" title="0">
+                return i8080.b, nil</span>
+        case REG_C:<span class="cov8" title="1">
+                return i8080.c, nil</span>
+        case REG_D:<span class="cov0" title="0">
+                return i8080.d, nil</span>
+        case REG_E:<span class="cov8" title="1">
+                return i8080.e, nil</span>
+        case REG_F:<span class="cov0" title="0">
+                return i8080.getF(), nil</span>
+        case REG_H:<span class="cov0" title="0">
+                return i8080.h, nil</span>
+        case REG_L:<span class="cov0" title="0">
+                return i8080.l, nil</span>
+        default:<span class="cov0" title="0">
+                return 0, fmt.Errorf("unknown 8-bit register %d", reg)</span>
+        }
+}
+
+func (i8080 Intel8080) Register16(reg_pair int) (word, error) <span class="cov8" title="1">{
+        switch reg_pair </span>{
+        case REG_AF:<span class="cov0" title="0">
+                return i8080.getAF(), nil</span>
+        case REG_BC:<span class="cov0" title="0">
+                return i8080.getBC(), nil</span>
+        case REG_DE:<span class="cov8" title="1">
+                return i8080.getDE(), nil</span>
+        case REG_HL:<span class="cov0" title="0">
+                return i8080.getHL(), nil</span>
+        case REG_PC:<span class="cov8" title="1">
+                return i8080.pc, nil</span>
+        case REG_SP:<span class="cov0" title="0">
+                return i8080.sp, nil</span>
+        default:<span class="cov0" title="0">
+                return 0, fmt.Errorf("unknown 16-bit register %d", reg_pair)</span>
+        }
+}
+
+func (i8080 Intel8080) Flag(flag int) (bool, error) <span class="cov0" title="0">{
+        switch flag </span>{
+        case FLAG_CARRY, FLAG_HALF_CARRY, FLAG_PARITY, FLAG_SIGN, FLAG_ZERO:<span class="cov0" title="0">
+                return i8080.f[flag], nil</span>
+        default:<span class="cov0" title="0">
+                return false, fmt.Errorf("unknown flag %d", flag)</span>
+        }
+}
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package intel8080
+
+import (
+        "fmt"
+        "time"
+)
+
+func (i8080 Intel8080) DebugState() string <span class="cov0" title="0">{
+        return fmt.Sprintf(
+                "PC: %s, AF: %s, BC: %s, DE: %s, HL: %s, SP: %s, CYC: %v",
+                hex(i8080.pc),
+                hex(i8080.getAF()),
+                hex(i8080.getBC()),
+                hex(i8080.getDE()),
+                hex(i8080.getHL()),
+                hex(i8080.sp),
+                i8080.clock)
+}</span>
+
+func (i8080 Intel8080) DebugProg() string <span class="cov0" title="0">{
+        next := make([]byte, 5)
+        for i := range next </span><span class="cov0" title="0">{
+                next[i] = i8080.readByte(i8080.pc + word(i))
+        }</span>
+        <span class="cov0" title="0">return fmt.Sprintf("%s: %-15s &gt;&gt; %s", hex(i8080.pc), hexs(next), mnemonics[i8080.readByte(i8080.pc)])</span>
+}
+
+func (i8080 Intel8080) DebugSpeed(duration time.Duration) string <span class="cov8" title="1">{
+        freq := float64(i8080.clock) / float64(duration.Microseconds())
+        speedup := freq / 2
+        return fmt.Sprintf("clock rate: %0.2f MHz (%0.2fx original Intel 8080 frequency)\n", freq, speedup)
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package intel8080
+
+func (i8080 Intel8080) valFC() byte <span class="cov8" title="1">{
+        if i8080.f[FLAG_CARRY] </span><span class="cov8" title="1">{
+                return 1
+        }</span>
+        <span class="cov8" title="1">return 0</span>
+}
+
+func (i8080 Intel8080) getF() byte <span class="cov8" title="1">{
+        F := byte(0)
+        for i := 0; i &lt; 8; i++ </span><span class="cov8" title="1">{
+                switch </span>{
+                case i == unset_2, i == unset_3:<span class="cov8" title="1"></span>
+                        // do nothing
+                case i == set_1:<span class="cov8" title="1">
+                        F |= (1 &lt;&lt; i)</span>
+                case i8080.f[i]:<span class="cov8" title="1">
+                        F |= (1 &lt;&lt; i)</span>
+                }
+        }
+        <span class="cov8" title="1">return F</span>
+}
+
+func (i8080 *Intel8080) setF(F byte) <span class="cov8" title="1">{
+        for i := 0; i &lt; 8; i++ </span><span class="cov8" title="1">{
+                i8080.f[i] = F&amp;(1&lt;&lt;i) &gt; 0
+        }</span>
+        <span class="cov8" title="1">i8080.f[set_1] = true
+        i8080.f[unset_2] = false
+        i8080.f[unset_3] = false</span>
+}
+
+func (i8080 *Intel8080) setZSP(val byte) <span class="cov8" title="1">{
+        i8080.f[FLAG_ZERO] = val == 0
+        i8080.f[FLAG_SIGN] = val&amp;(1&lt;&lt;7) &gt; 0
+        i8080.f[FLAG_PARITY] = parity(val)
+}</span>
+
+func (i8080 Intel8080) getAF() word <span class="cov8" title="1">{
+        return Join(i8080.a, i8080.getF())
+}</span>
+
+func (i8080 *Intel8080) setAF(af word) <span class="cov8" title="1">{
+        a, f := Split(af)
+        i8080.a = a
+        i8080.setF(f)
+}</span>
+
+func (i8080 Intel8080) getPSW() word <span class="cov8" title="1">{
+        return i8080.getAF()
+}</span>
+
+func (i8080 *Intel8080) setPSW(psw word) <span class="cov8" title="1">{
+        i8080.setAF(psw)
+}</span>
+
+func (i8080 Intel8080) getBC() word <span class="cov8" title="1">{
+        return Join(i8080.b, i8080.c)
+}</span>
+
+func (i8080 *Intel8080) setBC(bc word) <span class="cov8" title="1">{
+        i8080.b, i8080.c = Split(bc)
+}</span>
+
+func (i8080 Intel8080) getDE() word <span class="cov8" title="1">{
+        return Join(i8080.d, i8080.e)
+}</span>
+
+func (i8080 *Intel8080) setDE(de word) <span class="cov8" title="1">{
+        i8080.d, i8080.e = Split(de)
+}</span>
+
+func (i8080 Intel8080) getHL() word <span class="cov8" title="1">{
+        return Join(i8080.h, i8080.l)
+}</span>
+
+func (i8080 *Intel8080) setHL(hl word) <span class="cov8" title="1">{
+        i8080.h, i8080.l = Split(hl)
+}</span>
+
+func (i8080 Intel8080) readByte(addr word) byte <span class="cov8" title="1">{
+        return i8080.bus.Read(addr)
+}</span>
+
+func (i8080 *Intel8080) writeByte(addr word, val byte) <span class="cov8" title="1">{
+        i8080.bus.Write(addr, val)
+}</span>
+
+func (i8080 Intel8080) getM() byte <span class="cov8" title="1">{
+        addr := Join(i8080.h, i8080.l)
+        return i8080.readByte(addr)
+}</span>
+
+func (i8080 *Intel8080) setM(val byte) <span class="cov8" title="1">{
+        addr := Join(i8080.h, i8080.l)
+        i8080.writeByte(addr, val)
+}</span>
+
+func (i8080 *Intel8080) nextByte() byte <span class="cov8" title="1">{
+        val := i8080.readByte(i8080.pc)
+        i8080.pc++
+        return val
+}</span>
+func (i8080 *Intel8080) nextWord() word <span class="cov8" title="1">{
+        lo := i8080.nextByte()
+        hi := i8080.nextByte()
+        return Join(hi, lo)
+}</span>
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package intel8080
+
+func execute(i8080 *Intel8080, opcode byte) uint64 <span class="cov8" title="1">{
+
+        if i8080.interrupt_delay &gt; 0 </span><span class="cov0" title="0">{
+                i8080.interrupt_delay--
+        }</span>
+
+        <span class="cov8" title="1">switch opcode </span>{
+        case 0x00, 0x10, 0x20, 0x30, 0x08, 0x18, 0x28, 0x38:<span class="cov8" title="1">
+                return 4</span>
+
+        case 0x01:<span class="cov8" title="1">
+                i8080.setBC(i8080.nextWord())
+                return 10</span>
+        case 0x11:<span class="cov8" title="1">
+                i8080.setDE(i8080.nextWord())
+                return 10</span>
+        case 0x21:<span class="cov8" title="1">
+                i8080.setHL(i8080.nextWord())
+                return 10</span>
+        case 0x31:<span class="cov8" title="1">
+                i8080.sp = i8080.nextWord()
+                return 10</span>
+
+        case 0x02:<span class="cov8" title="1">
+                i8080.writeByte(i8080.getBC(), i8080.a)
+                return 7</span>
+        case 0x12:<span class="cov8" title="1">
+                i8080.writeByte(i8080.getDE(), i8080.a)
+                return 7</span>
+        case 0x22:<span class="cov8" title="1">
+                addr := i8080.nextWord()
+                i8080.writeByte(addr, i8080.l)
+                i8080.writeByte(addr+1, i8080.h)
+                return 16</span>
+        case 0x32:<span class="cov8" title="1">
+                i8080.writeByte(i8080.nextWord(), i8080.a)
+                return 13</span>
+
+        case 0x03:<span class="cov8" title="1">
+                i8080.setBC(i8080.getBC() + 1)
+                return 5</span>
+        case 0x13:<span class="cov8" title="1">
+                i8080.setDE(i8080.getDE() + 1)
+                return 5</span>
+        case 0x23:<span class="cov8" title="1">
+                i8080.setHL(i8080.getHL() + 1)
+                return 5</span>
+        case 0x33:<span class="cov8" title="1">
+                i8080.sp++
+                return 5</span>
+
+        case 0x04:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.b)
+                return 5</span>
+        case 0x14:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.d)
+                return 5</span>
+        case 0x24:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.h)
+                return 5</span>
+        case 0x34:<span class="cov8" title="1">
+                m := i8080.getM()
+                inr(i8080, &amp;m)
+                i8080.setM(m)
+                return 10</span>
+
+        case 0x05:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.b)
+                return 5</span>
+        case 0x15:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.d)
+                return 5</span>
+        case 0x25:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.h)
+                return 5</span>
+        case 0x35:<span class="cov8" title="1">
+                m := i8080.getM()
+                dcr(i8080, &amp;m)
+                i8080.setM(m)
+                return 10</span>
+
+        case 0x06:<span class="cov8" title="1">
+                i8080.b = i8080.nextByte()
+                return 7</span>
+        case 0x16:<span class="cov8" title="1">
+                i8080.d = i8080.nextByte()
+                return 7</span>
+        case 0x26:<span class="cov8" title="1">
+                i8080.h = i8080.nextByte()
+                return 7</span>
+        case 0x36:<span class="cov8" title="1">
+                i8080.setM(i8080.nextByte())
+                return 10</span>
+
+        case 0x07:<span class="cov8" title="1">
+                rlc(i8080)
+                return 4</span>
+        case 0x17:<span class="cov8" title="1">
+                ral(i8080)
+                return 4</span>
+
+        case 0x27:<span class="cov8" title="1">
+                daa(i8080)
+                return 4</span>
+
+        case 0x37:<span class="cov8" title="1">
+                i8080.f[FLAG_CARRY] = true
+                return 4</span>
+
+        case 0x09:<span class="cov8" title="1">
+                dad(i8080, i8080.getBC())
+                return 10</span>
+        case 0x19:<span class="cov8" title="1">
+                dad(i8080, i8080.getDE())
+                return 10</span>
+        case 0x29:<span class="cov8" title="1">
+                dad(i8080, i8080.getHL())
+                return 10</span>
+        case 0x39:<span class="cov8" title="1">
+                dad(i8080, i8080.sp)
+                return 10</span>
+
+        case 0x0A:<span class="cov8" title="1">
+                i8080.a = i8080.readByte(i8080.getBC())
+                return 7</span>
+        case 0x1A:<span class="cov8" title="1">
+                i8080.a = i8080.readByte(i8080.getDE())
+                return 7</span>
+
+        case 0x2A:<span class="cov8" title="1">
+                addr := i8080.nextWord()
+                i8080.l = i8080.readByte(addr)
+                i8080.h = i8080.readByte(addr + 1)
+                return 16</span>
+
+        case 0x3A:<span class="cov8" title="1">
+                i8080.a = i8080.readByte(i8080.nextWord())
+                return 13</span>
+
+        case 0x0B:<span class="cov8" title="1">
+                i8080.setBC(i8080.getBC() - 1)
+                return 5</span>
+        case 0x1B:<span class="cov8" title="1">
+                i8080.setDE(i8080.getDE() - 1)
+                return 5</span>
+        case 0x2B:<span class="cov8" title="1">
+                i8080.setHL(i8080.getHL() - 1)
+                return 5</span>
+        case 0x3B:<span class="cov8" title="1">
+                i8080.sp--
+                return 5</span>
+
+        case 0x0C:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.c)
+                return 5</span>
+        case 0x1C:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.e)
+                return 5</span>
+        case 0x2C:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.l)
+                return 5</span>
+        case 0x3C:<span class="cov8" title="1">
+                inr(i8080, &amp;i8080.a)
+                return 5</span>
+
+        case 0x0D:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.c)
+                return 5</span>
+        case 0x1D:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.e)
+                return 5</span>
+        case 0x2D:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.l)
+                return 5</span>
+        case 0x3D:<span class="cov8" title="1">
+                dcr(i8080, &amp;i8080.a)
+                return 5</span>
+
+        case 0x0E:<span class="cov8" title="1">
+                i8080.c = i8080.nextByte()
+                return 7</span>
+        case 0x1E:<span class="cov8" title="1">
+                i8080.e = i8080.nextByte()
+                return 7</span>
+        case 0x2E:<span class="cov8" title="1">
+                i8080.l = i8080.nextByte()
+                return 7</span>
+        case 0x3E:<span class="cov8" title="1">
+                i8080.a = i8080.nextByte()
+                return 7</span>
+
+        case 0x0F:<span class="cov8" title="1">
+                rrc(i8080)
+                return 4</span>
+        case 0x1F:<span class="cov8" title="1">
+                rar(i8080)
+                return 4</span>
+
+        case 0x2F:<span class="cov8" title="1">
+                i8080.a = ^i8080.a
+                return 4</span>
+        case 0x3F:<span class="cov8" title="1">
+                i8080.f[FLAG_CARRY] = !i8080.f[FLAG_CARRY]
+                return 4</span>
+
+        case 0x40:<span class="cov8" title="1">
+                // i8080.b = i8080.b
+                return 5</span>
+        case 0x41:<span class="cov8" title="1">
+                i8080.b = i8080.c
+                return 5</span>
+        case 0x42:<span class="cov8" title="1">
+                i8080.b = i8080.d
+                return 5</span>
+        case 0x43:<span class="cov8" title="1">
+                i8080.b = i8080.e
+                return 5</span>
+        case 0x44:<span class="cov8" title="1">
+                i8080.b = i8080.h
+                return 5</span>
+        case 0x45:<span class="cov8" title="1">
+                i8080.b = i8080.l
+                return 5</span>
+        case 0x46:<span class="cov8" title="1">
+                i8080.b = i8080.getM()
+                return 7</span>
+        case 0x47:<span class="cov8" title="1">
+                i8080.b = i8080.a
+                return 5</span>
+        case 0x50:<span class="cov8" title="1">
+                i8080.d = i8080.b
+                return 5</span>
+        case 0x51:<span class="cov8" title="1">
+                i8080.d = i8080.c
+                return 5</span>
+        case 0x52:<span class="cov8" title="1">
+                // i8080.d = i8080.d
+                return 5</span>
+        case 0x53:<span class="cov8" title="1">
+                i8080.d = i8080.e
+                return 5</span>
+        case 0x54:<span class="cov8" title="1">
+                i8080.d = i8080.h
+                return 5</span>
+        case 0x55:<span class="cov8" title="1">
+                i8080.d = i8080.l
+                return 5</span>
+        case 0x56:<span class="cov8" title="1">
+                i8080.d = i8080.getM()
+                return 7</span>
+        case 0x57:<span class="cov8" title="1">
+                i8080.d = i8080.a
+                return 5</span>
+        case 0x60:<span class="cov8" title="1">
+                i8080.h = i8080.b
+                return 5</span>
+        case 0x61:<span class="cov8" title="1">
+                i8080.h = i8080.c
+                return 5</span>
+        case 0x62:<span class="cov8" title="1">
+                i8080.h = i8080.d
+                return 5</span>
+        case 0x63:<span class="cov8" title="1">
+                i8080.h = i8080.e
+                return 5</span>
+        case 0x64:<span class="cov8" title="1">
+                // i8080.h = i8080.h
+                return 5</span>
+        case 0x65:<span class="cov8" title="1">
+                i8080.h = i8080.l
+                return 5</span>
+        case 0x66:<span class="cov8" title="1">
+                i8080.h = i8080.getM()
+                return 7</span>
+        case 0x67:<span class="cov8" title="1">
+                i8080.h = i8080.a
+                return 5</span>
+        case 0x70:<span class="cov8" title="1">
+                i8080.setM(i8080.b)
+                return 7</span>
+        case 0x71:<span class="cov8" title="1">
+                i8080.setM(i8080.c)
+                return 7</span>
+        case 0x72:<span class="cov8" title="1">
+                i8080.setM(i8080.d)
+                return 7</span>
+        case 0x73:<span class="cov8" title="1">
+                i8080.setM(i8080.e)
+                return 7</span>
+        case 0x74:<span class="cov8" title="1">
+                i8080.setM(i8080.h)
+                return 7</span>
+        case 0x75:<span class="cov8" title="1">
+                i8080.setM(i8080.l)
+                return 7</span>
+        case 0x76:<span class="cov0" title="0">
+                i8080.halted = true
+                return 7</span>
+        case 0x77:<span class="cov8" title="1">
+                i8080.setM(i8080.a)
+                return 7</span>
+        case 0x48:<span class="cov8" title="1">
+                i8080.c = i8080.b
+                return 5</span>
+        case 0x49:<span class="cov8" title="1">
+                // i8080.c = i8080.c
+                return 5</span>
+        case 0x4A:<span class="cov8" title="1">
+                i8080.c = i8080.d
+                return 5</span>
+        case 0x4B:<span class="cov8" title="1">
+                i8080.c = i8080.e
+                return 5</span>
+        case 0x4C:<span class="cov8" title="1">
+                i8080.c = i8080.h
+                return 5</span>
+        case 0x4D:<span class="cov8" title="1">
+                i8080.c = i8080.l
+                return 5</span>
+        case 0x4E:<span class="cov8" title="1">
+                i8080.c = i8080.getM()
+                return 7</span>
+        case 0x4F:<span class="cov8" title="1">
+                i8080.c = i8080.a
+                return 5</span>
+        case 0x58:<span class="cov8" title="1">
+                i8080.e = i8080.b
+                return 5</span>
+        case 0x59:<span class="cov8" title="1">
+                i8080.e = i8080.c
+                return 5</span>
+        case 0x5A:<span class="cov8" title="1">
+                i8080.e = i8080.d
+                return 5</span>
+        case 0x5B:<span class="cov8" title="1">
+                // i8080.e = i8080.e
+                return 5</span>
+        case 0x5C:<span class="cov8" title="1">
+                i8080.e = i8080.h
+                return 5</span>
+        case 0x5D:<span class="cov8" title="1">
+                i8080.e = i8080.l
+                return 5</span>
+        case 0x5E:<span class="cov8" title="1">
+                i8080.e = i8080.getM()
+                return 7</span>
+        case 0x5F:<span class="cov8" title="1">
+                i8080.e = i8080.a
+                return 5</span>
+        case 0x68:<span class="cov8" title="1">
+                i8080.l = i8080.b
+                return 5</span>
+        case 0x69:<span class="cov8" title="1">
+                i8080.l = i8080.c
+                return 5</span>
+        case 0x6A:<span class="cov8" title="1">
+                i8080.l = i8080.d
+                return 5</span>
+        case 0x6B:<span class="cov8" title="1">
+                i8080.l = i8080.e
+                return 5</span>
+        case 0x6C:<span class="cov8" title="1">
+                i8080.l = i8080.h
+                return 5</span>
+        case 0x6D:<span class="cov8" title="1">
+                // i8080.l = i8080.l
+                return 5</span>
+        case 0x6E:<span class="cov8" title="1">
+                i8080.l = i8080.getM()
+                return 7</span>
+        case 0x6F:<span class="cov8" title="1">
+                i8080.l = i8080.a
+                return 5</span>
+        case 0x78:<span class="cov8" title="1">
+                i8080.a = i8080.b
+                return 5</span>
+        case 0x79:<span class="cov8" title="1">
+                i8080.a = i8080.c
+                return 5</span>
+        case 0x7A:<span class="cov8" title="1">
+                i8080.a = i8080.d
+                return 5</span>
+        case 0x7B:<span class="cov8" title="1">
+                i8080.a = i8080.e
+                return 5</span>
+        case 0x7C:<span class="cov8" title="1">
+                i8080.a = i8080.h
+                return 5</span>
+        case 0x7D:<span class="cov8" title="1">
+                i8080.a = i8080.l
+                return 5</span>
+        case 0x7E:<span class="cov8" title="1">
+                i8080.a = i8080.getM()
+                return 7</span>
+        case 0x7F:<span class="cov8" title="1">
+                // i8080.a = i8080.a
+                return 5</span>
+
+        case 0x80:<span class="cov8" title="1">
+                add(i8080, i8080.b, 0)
+                return 4</span>
+        case 0x81:<span class="cov8" title="1">
+                add(i8080, i8080.c, 0)
+                return 4</span>
+        case 0x82:<span class="cov8" title="1">
+                add(i8080, i8080.d, 0)
+                return 4</span>
+        case 0x83:<span class="cov8" title="1">
+                add(i8080, i8080.e, 0)
+                return 4</span>
+        case 0x84:<span class="cov8" title="1">
+                add(i8080, i8080.h, 0)
+                return 4</span>
+        case 0x85:<span class="cov8" title="1">
+                add(i8080, i8080.l, 0)
+                return 4</span>
+        case 0x86:<span class="cov8" title="1">
+                add(i8080, i8080.getM(), 0)
+                return 7</span>
+        case 0x87:<span class="cov8" title="1">
+                add(i8080, i8080.a, 0)
+                return 4</span>
+
+        case 0x88:<span class="cov8" title="1">
+                add(i8080, i8080.b, i8080.valFC())
+                return 4</span>
+        case 0x89:<span class="cov8" title="1">
+                add(i8080, i8080.c, i8080.valFC())
+                return 4</span>
+        case 0x8A:<span class="cov8" title="1">
+                add(i8080, i8080.d, i8080.valFC())
+                return 4</span>
+        case 0x8B:<span class="cov8" title="1">
+                add(i8080, i8080.e, i8080.valFC())
+                return 4</span>
+        case 0x8C:<span class="cov8" title="1">
+                add(i8080, i8080.h, i8080.valFC())
+                return 4</span>
+        case 0x8D:<span class="cov8" title="1">
+                add(i8080, i8080.l, i8080.valFC())
+                return 4</span>
+        case 0x8E:<span class="cov8" title="1">
+                add(i8080, i8080.getM(), i8080.valFC())
+                return 7</span> //, "ADC M", nil
+        case 0x8F:<span class="cov8" title="1">
+                add(i8080, i8080.a, i8080.valFC())
+                return 4</span>
+
+        case 0x90:<span class="cov8" title="1">
+                sub(i8080, i8080.b, 0)
+                return 4</span>
+        case 0x91:<span class="cov8" title="1">
+                sub(i8080, i8080.c, 0)
+                return 4</span>
+        case 0x92:<span class="cov8" title="1">
+                sub(i8080, i8080.d, 0)
+                return 4</span>
+        case 0x93:<span class="cov8" title="1">
+                sub(i8080, i8080.e, 0)
+                return 4</span>
+        case 0x94:<span class="cov8" title="1">
+                sub(i8080, i8080.h, 0)
+                return 4</span>
+        case 0x95:<span class="cov8" title="1">
+                sub(i8080, i8080.l, 0)
+                return 4</span>
+        case 0x96:<span class="cov8" title="1">
+                sub(i8080, i8080.getM(), 0)
+                return 7</span>
+        case 0x97:<span class="cov8" title="1">
+                sub(i8080, i8080.a, 0)
+                return 4</span>
+
+        case 0x98:<span class="cov8" title="1">
+                sub(i8080, i8080.b, i8080.valFC())
+                return 4</span>
+        case 0x99:<span class="cov8" title="1">
+                sub(i8080, i8080.c, i8080.valFC())
+                return 4</span>
+        case 0x9A:<span class="cov8" title="1">
+                sub(i8080, i8080.d, i8080.valFC())
+                return 4</span>
+        case 0x9B:<span class="cov8" title="1">
+                sub(i8080, i8080.e, i8080.valFC())
+                return 4</span>
+        case 0x9C:<span class="cov8" title="1">
+                sub(i8080, i8080.h, i8080.valFC())
+                return 4</span>
+        case 0x9D:<span class="cov8" title="1">
+                sub(i8080, i8080.l, i8080.valFC())
+                return 4</span>
+        case 0x9E:<span class="cov8" title="1">
+                sub(i8080, i8080.getM(), i8080.valFC())
+                return 7</span>
+        case 0x9F:<span class="cov8" title="1">
+                sub(i8080, i8080.a, i8080.valFC())
+                return 4</span>
+
+        case 0xA0:<span class="cov8" title="1">
+                ana(i8080, i8080.b)
+                return 4</span>
+        case 0xA1:<span class="cov8" title="1">
+                ana(i8080, i8080.c)
+                return 4</span>
+        case 0xA2:<span class="cov8" title="1">
+                ana(i8080, i8080.d)
+                return 4</span>
+        case 0xA3:<span class="cov8" title="1">
+                ana(i8080, i8080.e)
+                return 4</span>
+        case 0xA4:<span class="cov8" title="1">
+                ana(i8080, i8080.h)
+                return 4</span>
+        case 0xA5:<span class="cov8" title="1">
+                ana(i8080, i8080.l)
+                return 4</span>
+        case 0xA6:<span class="cov8" title="1">
+                ana(i8080, i8080.getM())
+                return 7</span>
+        case 0xA7:<span class="cov8" title="1">
+                ana(i8080, i8080.a)
+                return 4</span>
+
+        case 0xA8:<span class="cov8" title="1">
+                xra(i8080, i8080.b)
+                return 4</span>
+        case 0xA9:<span class="cov8" title="1">
+                xra(i8080, i8080.c)
+                return 4</span>
+        case 0xAA:<span class="cov8" title="1">
+                xra(i8080, i8080.d)
+                return 4</span>
+        case 0xAB:<span class="cov8" title="1">
+                xra(i8080, i8080.e)
+                return 4</span>
+        case 0xAC:<span class="cov8" title="1">
+                xra(i8080, i8080.h)
+                return 4</span>
+        case 0xAD:<span class="cov8" title="1">
+                xra(i8080, i8080.l)
+                return 4</span>
+        case 0xAE:<span class="cov8" title="1">
+                xra(i8080, i8080.getM())
+                return 7</span>
+        case 0xAF:<span class="cov8" title="1">
+                xra(i8080, i8080.a)
+                return 4</span>
+
+        case 0xB0:<span class="cov8" title="1">
+                ora(i8080, i8080.b)
+                return 4</span>
+        case 0xB1:<span class="cov8" title="1">
+                ora(i8080, i8080.c)
+                return 4</span>
+        case 0xB2:<span class="cov8" title="1">
+                ora(i8080, i8080.d)
+                return 4</span>
+        case 0xB3:<span class="cov8" title="1">
+                ora(i8080, i8080.e)
+                return 4</span>
+        case 0xB4:<span class="cov8" title="1">
+                ora(i8080, i8080.h)
+                return 4</span>
+        case 0xB5:<span class="cov8" title="1">
+                ora(i8080, i8080.l)
+                return 4</span>
+        case 0xB6:<span class="cov8" title="1">
+                ora(i8080, i8080.getM())
+                return 7</span>
+        case 0xB7:<span class="cov8" title="1">
+                ora(i8080, i8080.a)
+                return 4</span>
+
+        case 0xB8:<span class="cov8" title="1">
+                cmp(i8080, i8080.b)
+                return 4</span>
+        case 0xB9:<span class="cov8" title="1">
+                cmp(i8080, i8080.c)
+                return 4</span>
+        case 0xBA:<span class="cov8" title="1">
+                cmp(i8080, i8080.d)
+                return 4</span>
+        case 0xBB:<span class="cov8" title="1">
+                cmp(i8080, i8080.e)
+                return 4</span>
+        case 0xBC:<span class="cov8" title="1">
+                cmp(i8080, i8080.h)
+                return 4</span>
+        case 0xBD:<span class="cov8" title="1">
+                cmp(i8080, i8080.l)
+                return 4</span>
+        case 0xBE:<span class="cov8" title="1">
+                cmp(i8080, i8080.getM())
+                return 7</span>
+        case 0xBF:<span class="cov8" title="1">
+                cmp(i8080, i8080.a)
+                return 4</span>
+
+        case 0xC0:<span class="cov8" title="1">
+                cond_ret(i8080, !i8080.f[FLAG_ZERO])
+                return 5</span>
+        case 0xD0:<span class="cov8" title="1">
+                cond_ret(i8080, !i8080.f[FLAG_CARRY])
+                return 5</span>
+        case 0xE0:<span class="cov8" title="1">
+                cond_ret(i8080, !i8080.f[FLAG_PARITY])
+                return 5</span>
+        case 0xF0:<span class="cov8" title="1">
+                cond_ret(i8080, !i8080.f[FLAG_SIGN])
+                return 5</span>
+
+        case 0xC1:<span class="cov8" title="1">
+                i8080.setBC(pop_stack(i8080))
+                return 10</span>
+        case 0xD1:<span class="cov8" title="1">
+                i8080.setDE(pop_stack(i8080))
+                return 10</span>
+        case 0xE1:<span class="cov8" title="1">
+                i8080.setHL(pop_stack(i8080))
+                return 10</span>
+        case 0xF1:<span class="cov8" title="1">
+                i8080.setPSW(pop_stack(i8080))
+                return 10</span>
+
+        case 0xC2:<span class="cov8" title="1">
+                cond_jmp(i8080, !i8080.f[FLAG_ZERO])
+                return 10</span>
+        case 0xD2:<span class="cov8" title="1">
+                cond_jmp(i8080, !i8080.f[FLAG_CARRY])
+                return 10</span>
+        case 0xE2:<span class="cov8" title="1">
+                cond_jmp(i8080, !i8080.f[FLAG_PARITY])
+                return 10</span>
+        case 0xF2:<span class="cov8" title="1">
+                cond_jmp(i8080, !i8080.f[FLAG_SIGN])
+                return 10</span>
+
+        case 0xC3, 0xCB:<span class="cov8" title="1">
+                jmp(i8080, i8080.nextWord())
+                return 10</span>
+
+        case 0xD3:<span class="cov0" title="0">
+                i8080.OutputDevice[i8080.nextByte()](i8080.a)
+                return 10</span>
+
+        case 0xE3:<span class="cov8" title="1">
+                xthl(i8080)
+                return 18</span>
+
+        case 0xF3:<span class="cov8" title="1">
+                i8080.iff = false
+                return 4</span>
+
+        case 0xC4:<span class="cov8" title="1">
+                cond_call(i8080, !i8080.f[FLAG_ZERO])
+                return 11</span>
+        case 0xD4:<span class="cov8" title="1">
+                cond_call(i8080, !i8080.f[FLAG_CARRY])
+                return 11</span>
+        case 0xE4:<span class="cov8" title="1">
+                cond_call(i8080, !i8080.f[FLAG_PARITY])
+                return 11</span>
+        case 0xF4:<span class="cov8" title="1">
+                cond_call(i8080, !i8080.f[FLAG_SIGN])
+                return 11</span>
+
+        case 0xC5:<span class="cov8" title="1">
+                push_stack(i8080, i8080.getBC())
+                return 11</span>
+        case 0xD5:<span class="cov8" title="1">
+                push_stack(i8080, i8080.getDE())
+                return 11</span>
+        case 0xE5:<span class="cov8" title="1">
+                push_stack(i8080, i8080.getHL())
+                return 11</span>
+        case 0xF5:<span class="cov8" title="1">
+                push_stack(i8080, i8080.getPSW())
+                return 11</span>
+
+        case 0xC6:<span class="cov8" title="1">
+                add(i8080, i8080.nextByte(), 0)
+                return 7</span>
+
+        case 0xD6:<span class="cov8" title="1">
+                sub(i8080, i8080.nextByte(), 0)
+                return 7</span>
+
+        case 0xE6:<span class="cov8" title="1">
+                ana(i8080, i8080.nextByte())
+                return 7</span>
+
+        case 0xF6:<span class="cov8" title="1">
+                ora(i8080, i8080.nextByte())
+                return 7</span>
+
+        case 0xC7:<span class="cov8" title="1">
+                call(i8080, 0x00)
+                return 11</span>
+        case 0xD7:<span class="cov0" title="0">
+                call(i8080, 0x10)
+                return 11</span>
+        case 0xE7:<span class="cov0" title="0">
+                call(i8080, 0x20)
+                return 11</span>
+        case 0xF7:<span class="cov0" title="0">
+                call(i8080, 0x30)
+                return 11</span>
+
+        case 0xC8:<span class="cov8" title="1">
+                cond_ret(i8080, i8080.f[FLAG_ZERO])
+                return 5</span>
+        case 0xD8:<span class="cov8" title="1">
+                cond_ret(i8080, i8080.f[FLAG_CARRY])
+                return 5</span>
+        case 0xE8:<span class="cov8" title="1">
+                cond_ret(i8080, i8080.f[FLAG_PARITY])
+                return 5</span>
+        case 0xF8:<span class="cov8" title="1">
+                cond_ret(i8080, i8080.f[FLAG_SIGN])
+                return 5</span>
+
+        case 0xC9, 0xD9:<span class="cov8" title="1">
+                ret(i8080)
+                return 10</span>
+
+        case 0xE9:<span class="cov8" title="1">
+                i8080.pc = Join(i8080.h, i8080.l)
+                return 5</span>
+
+        case 0xF9:<span class="cov8" title="1">
+                i8080.sp = i8080.getHL()
+                return 5</span>
+
+        case 0xCA:<span class="cov8" title="1">
+                cond_jmp(i8080, i8080.f[FLAG_ZERO])
+                return 10</span>
+        case 0xDA:<span class="cov8" title="1">
+                cond_jmp(i8080, i8080.f[FLAG_CARRY])
+                return 10</span>
+        case 0xEA:<span class="cov8" title="1">
+                cond_jmp(i8080, i8080.f[FLAG_PARITY])
+                return 10</span>
+        case 0xFA:<span class="cov8" title="1">
+                cond_jmp(i8080, i8080.f[FLAG_SIGN])
+                return 10</span>
+
+        case 0xDB:<span class="cov0" title="0">
+                i8080.a = i8080.InputDevice[i8080.nextByte()]()
+                return 10</span>
+
+        case 0xEB:<span class="cov8" title="1">
+                xchg(i8080)
+                return 5</span>
+
+        case 0xFB:<span class="cov0" title="0">
+                i8080.iff = true
+                i8080.interrupt_delay = 1
+                return 4</span>
+
+        case 0xCC:<span class="cov8" title="1">
+                cond_call(i8080, i8080.f[FLAG_ZERO])
+                return 11</span>
+        case 0xDC:<span class="cov8" title="1">
+                cond_call(i8080, i8080.f[FLAG_CARRY])
+                return 11</span>
+        case 0xEC:<span class="cov8" title="1">
+                cond_call(i8080, i8080.f[FLAG_PARITY])
+                return 11</span>
+        case 0xFC:<span class="cov8" title="1">
+                cond_call(i8080, i8080.f[FLAG_SIGN])
+                return 11</span>
+
+        case 0xCD, 0xDD, 0xED, 0xFD:<span class="cov8" title="1">
+                call(i8080, i8080.nextWord())
+                return 11</span>
+
+        case 0xCE:<span class="cov8" title="1">
+                add(i8080, i8080.nextByte(), i8080.valFC())
+                return 7</span>
+
+        case 0xDE:<span class="cov8" title="1">
+                sub(i8080, i8080.nextByte(), i8080.valFC())
+                return 7</span>
+
+        case 0xEE:<span class="cov8" title="1">
+                xra(i8080, i8080.nextByte())
+                return 7</span>
+
+        case 0xFE:<span class="cov8" title="1">
+                cmp(i8080, i8080.nextByte())
+                return 7</span>
+
+        case 0xCF:<span class="cov0" title="0">
+                call(i8080, 0x08)
+                return 11</span>
+        case 0xDF:<span class="cov0" title="0">
+                call(i8080, 0x18)
+                return 11</span>
+        case 0xEF:<span class="cov0" title="0">
+                call(i8080, 0x28)
+                return 11</span>
+        case 0xFF:<span class="cov0" title="0">
+                call(i8080, 0x38)
+                return 11</span>
+
+        }
+
+        <span class="cov0" title="0">panic("unexpected operation: " + hex(opcode))</span>
+
+}
+</pre>
+		
+		<pre class="file" id="file7" style="display: none">package intel8080
+
+func push_stack(i8080 *Intel8080, addr word) <span class="cov8" title="1">{
+        hi, lo := Split(addr)
+        i8080.writeByte(i8080.sp-1, hi)
+        i8080.writeByte(i8080.sp-2, lo)
+        i8080.sp -= 2
+}</span>
+
+func pop_stack(i8080 *Intel8080) word <span class="cov8" title="1">{
+        lo := i8080.readByte(i8080.sp)
+        hi := i8080.readByte(i8080.sp + 1)
+        i8080.sp += 2
+        return Join(hi, lo)
+}</span>
+
+func add(i8080 *Intel8080, data byte, cy byte) <span class="cov8" title="1">{
+        result := i8080.a + data + cy
+        i8080.setZSP(result)
+        i8080.f[FLAG_CARRY], i8080.f[FLAG_HALF_CARRY] = carry(i8080.a, data, cy)
+        i8080.a = result
+}</span>
+
+func sub(i8080 *Intel8080, data byte, cy byte) <span class="cov8" title="1">{
+        add(i8080, ^data, cy^1)
+        i8080.f[FLAG_CARRY] = !i8080.f[FLAG_CARRY]
+}</span>
+
+func dad(i8080 *Intel8080, add word) <span class="cov8" title="1">{
+        hl := i8080.getHL()
+        i8080.f[FLAG_CARRY] = 0xFFFF-add &lt; hl
+        i8080.setHL(hl + add)
+}</span>
+
+func inr(i8080 *Intel8080, val *byte) <span class="cov8" title="1">{
+        res := *val + 1
+        i8080.setZSP(res)
+        i8080.f[FLAG_HALF_CARRY] = (*val &amp; 0xF) == 0xF
+        *val = res
+}</span>
+
+func dcr(i8080 *Intel8080, val *byte) <span class="cov8" title="1">{
+        res := *val - 1
+        i8080.setZSP(res)
+        i8080.f[FLAG_HALF_CARRY] = !((res &amp; 0xF) == 0xF)
+        *val = res
+}</span>
+
+func ana(i8080 *Intel8080, val byte) <span class="cov8" title="1">{
+        res := i8080.a &amp; val
+        i8080.setZSP(res)
+        i8080.f[FLAG_HALF_CARRY] = (i8080.a|val)&amp;0x08 &gt; 0
+        i8080.f[FLAG_CARRY] = false
+        i8080.a = res
+}</span>
+
+func xra(i8080 *Intel8080, val byte) <span class="cov8" title="1">{
+        i8080.a = i8080.a ^ val
+        i8080.setZSP(i8080.a)
+        i8080.f[FLAG_HALF_CARRY] = false
+        i8080.f[FLAG_CARRY] = false
+}</span>
+
+func ora(i8080 *Intel8080, val byte) <span class="cov8" title="1">{
+        i8080.a = i8080.a | val
+        i8080.setZSP(i8080.a)
+        i8080.f[FLAG_HALF_CARRY] = false
+        i8080.f[FLAG_CARRY] = false
+}</span>
+
+func cmp(i8080 *Intel8080, val byte) <span class="cov8" title="1">{
+        a := i8080.a
+        sub(i8080, val, 0)
+        i8080.a = a
+}</span>
+
+func jmp(i8080 *Intel8080, addr word) <span class="cov8" title="1">{
+        i8080.pc = addr
+}</span>
+
+func cond_jmp(i8080 *Intel8080, cond bool) <span class="cov8" title="1">{
+        addr := i8080.nextWord()
+        if cond </span><span class="cov8" title="1">{
+                jmp(i8080, addr)
+        }</span>
+}
+
+func call(i8080 *Intel8080, addr word) <span class="cov8" title="1">{
+        push_stack(i8080, i8080.pc)
+        jmp(i8080, addr)
+}</span>
+
+func cond_call(i8080 *Intel8080, cond bool) <span class="cov8" title="1">{
+        addr := i8080.nextWord()
+        if cond </span><span class="cov8" title="1">{
+                call(i8080, addr)
+                i8080.clock += 6
+        }</span>
+}
+
+func ret(i8080 *Intel8080) <span class="cov8" title="1">{
+        i8080.pc = pop_stack(i8080)
+}</span>
+
+func cond_ret(i8080 *Intel8080, cond bool) <span class="cov8" title="1">{
+        if cond </span><span class="cov8" title="1">{
+                ret(i8080)
+                i8080.clock += 6
+        }</span>
+}
+
+func rlc(i8080 *Intel8080) <span class="cov8" title="1">{
+        cy := (i8080.a &gt;&gt; 7)
+        i8080.f[FLAG_CARRY] = cy &gt; 0
+        i8080.a = (i8080.a &lt;&lt; 1) | cy
+}</span>
+
+func rrc(i8080 *Intel8080) <span class="cov8" title="1">{
+        cy := i8080.a &amp; 1
+        i8080.f[FLAG_CARRY] = cy &gt; 0
+        i8080.a = (i8080.a &gt;&gt; 1) | (cy &lt;&lt; 7)
+}</span>
+
+func ral(i8080 *Intel8080) <span class="cov8" title="1">{
+        cy := i8080.valFC()
+        i8080.f[FLAG_CARRY] = (i8080.a &gt;&gt; 7) &gt; 0
+        i8080.a = (i8080.a &lt;&lt; 1) | (cy &lt;&lt; 7)
+}</span>
+
+func rar(i8080 *Intel8080) <span class="cov8" title="1">{
+        cy := i8080.valFC()
+        i8080.f[FLAG_CARRY] = (i8080.a &amp; 1) &gt; 0
+        i8080.a = (i8080.a &gt;&gt; 1) | (cy &lt;&lt; 7)
+}</span>
+
+func daa(i8080 *Intel8080) <span class="cov8" title="1">{
+
+        if i8080.a&amp;0x0F &gt; 0x09 || i8080.f[FLAG_HALF_CARRY] </span><span class="cov8" title="1">{
+                i8080.f[FLAG_HALF_CARRY] = (i8080.a &amp; 0x0F) &gt; (0x0F - 0x06)
+                i8080.a += 0x06
+        }</span> else<span class="cov8" title="1"> {
+                i8080.f[FLAG_HALF_CARRY] = false
+        }</span>
+
+        <span class="cov8" title="1">if (i8080.a&amp;0xF0) &gt; 0x90 || i8080.f[FLAG_CARRY] </span><span class="cov8" title="1">{
+                i8080.f[FLAG_CARRY] = (i8080.a &amp; 0xF0) &gt; (0xF0 - 0x60)
+                i8080.a += 0x60
+        }</span> else<span class="cov8" title="1"> {
+                i8080.f[FLAG_CARRY] = false
+        }</span>
+
+        <span class="cov8" title="1">i8080.setZSP(i8080.a)</span>
+}
+
+func xchg(i8080 *Intel8080) <span class="cov8" title="1">{
+        i8080.h, i8080.l, i8080.d, i8080.e = i8080.d, i8080.e, i8080.h, i8080.l
+}</span>
+
+func xthl(i8080 *Intel8080) <span class="cov8" title="1">{
+        l := i8080.l
+        h := i8080.h
+
+        i8080.l = i8080.readByte(i8080.sp)
+        i8080.h = i8080.readByte(i8080.sp + 1)
+
+        i8080.writeByte(i8080.sp, l)
+        i8080.writeByte(i8080.sp+1, h)
+}</span>
+</pre>
+		
+		<pre class="file" id="file8" style="display: none">package intel8080
+
+import (
+        "fmt"
+        "io"
+        "os"
+        "strings"
+)
+
+type unsigned interface {
+        uint8 | uint16
+}
+
+func hex[T unsigned](value T) string <span class="cov0" title="0">{
+        maxT := ^T(0)
+        n := len(fmt.Sprintf("%X", maxT))
+        format := "0x%0" + fmt.Sprint(n) + "X"
+        return fmt.Sprintf(format, value)
+}</span>
+
+func hexs[T unsigned](values []T) string <span class="cov0" title="0">{
+        s := make([]string, len(values))
+        for i, value := range values </span><span class="cov0" title="0">{
+                s[i] = hex(value)
+        }</span>
+        <span class="cov0" title="0">return "[" + strings.Join(s, " ") + "]"</span>
+}
+
+func Join(hi, lo byte) word <span class="cov8" title="1">{
+        return word(lo) | word(hi)&lt;&lt;8
+}</span>
+
+func Split(addr word) (hi, lo byte) <span class="cov8" title="1">{
+        return byte(addr &gt;&gt; 8), byte(addr)
+}</span>
+
+func carry(a, b, cy byte) (carry, half_carry bool) <span class="cov8" title="1">{
+        sum := word(a) + word(b) + word(cy)
+        carries := sum ^ word(a) ^ word(b)
+        return carries&amp;(1&lt;&lt;8) &gt; 0, carries&amp;(1&lt;&lt;4) &gt; 0
+}</span>
+
+func parity(val byte) bool <span class="cov8" title="1">{
+        val = val ^ (val &gt;&gt; 4)
+        val = val ^ (val &gt;&gt; 2)
+        val = val ^ (val &gt;&gt; 1)
+        return (val &amp; 1) == 0
+}</span>
+
+func Load(path string) ([]byte, error) <span class="cov8" title="1">{
+
+        f, err := os.Open(path)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, fmt.Errorf("load file error: %s", err)
+        }</span>
+        <span class="cov8" title="1">defer f.Close()
+
+        prog, err := io.ReadAll(f)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, fmt.Errorf("load file error: %s", err)
+        }</span>
+
+        <span class="cov8" title="1">return prog, nil</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
